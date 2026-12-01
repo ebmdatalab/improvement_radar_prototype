@@ -1,13 +1,58 @@
+
 name: Build Improvement Radar HTML
 
 on:
+  schedule:
+    - cron: '0 10 * * *'
+      timezone: 'Europe/London'
+
   workflow_dispatch:
+    inputs:
+      force_refresh:
+        description: "Force rebuild even if report is up to date"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    name: Check report freshness
+    runs-on: ubuntu-latest
+
+    outputs:
+      up_to_date: ${{ steps.freshness.outputs.up_to_date }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Create BigQuery credentials
+        env:
+          BQ_SERVICE_ACCOUNT: ${{ secrets.BQ_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$BQ_SERVICE_ACCOUNT" > "$RUNNER_TEMP/bq-service-account.json"
+          chmod 600 "$RUNNER_TEMP/bq-service-account.json"
+
+      - name: Install Python dependencies
+        run: python -m pip install google-cloud-bigquery
+
+      - name: Check report freshness
+        id: freshness
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/bq-service-account.json
+        run: python notebooks/check_report_freshness.py
+
+      - name: Remove BigQuery credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bq-service-account.json"
+
   build:
+    name: Build Improvement Radar
+    needs: check
+    if: needs.check.outputs.up_to_date != 'true' || inputs.force_refresh
     runs-on: ubuntu-latest
 
     steps:
@@ -23,6 +68,11 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t improvement-radar .
+
+      - name: Remove previous generated files
+        run: |
+          rm -f notebooks/sicbl-improvement-radar.html
+          rm -f notebooks/latest-data.json
 
       - name: Run notebook and generate HTML
         run: |
@@ -45,27 +95,46 @@ jobs:
           sed -i '/<style type="text\/css">/i <link rel="stylesheet" href="custom.css">' \
             notebooks/sicbl-improvement-radar.html
 
-      - name: Check generated HTML
+      - name: Validate generated files
         run: |
-          ls -lh notebooks/sicbl-improvement-radar.html
+          python - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          html_path = Path("notebooks/sicbl-improvement-radar.html")
+          json_path = Path("notebooks/latest-data.json")
+
+          if not html_path.is_file() or html_path.stat().st_size == 0:
+              raise RuntimeError("HTML was not generated correctly")
+
+          if not json_path.is_file():
+              raise RuntimeError("Latest data JSON was not generated")
+
+          data = json.loads(json_path.read_text())
+          latest = data["latest_prescribing_data"]
+
+          if not isinstance(latest, str) or not re.fullmatch(
+              r"\d{4}-(0[1-9]|1[0-2])", latest
+          ):
+              raise ValueError(f"Invalid prescribing data month: {latest}")
+
+          print(f"HTML generated: {html_path.stat().st_size:,} bytes")
+          print(f"Latest prescribing data: {latest}")
+          PY
 
       - name: Remove BigQuery credentials
         if: always()
-        run: |
-          rm -f "$RUNNER_TEMP/bq-service-account.json"
+        run: rm -f "$RUNNER_TEMP/bq-service-account.json"
 
       - name: Commit generated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add -A
-
-          # Safety check: never allow BigQuery credentials to be committed
-          if git diff --cached --name-only | grep -qx "bq-service-account.json"; then
-            echo "ERROR: BigQuery credentials are staged. Aborting."
-            exit 1
-          fi
+          git add \
+            notebooks/sicbl-improvement-radar.html \
+            notebooks/latest-data.json
 
           if git diff --cached --quiet; then
             echo "No changes to commit."
