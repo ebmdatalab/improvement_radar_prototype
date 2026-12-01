@@ -1,5 +1,5 @@
 table_id,name,tags,radar_exclude,is_percentage,y_label,measure_name
-ccg_data_aafpercent,Prescribing of Amino Acid Formula (AAF) and Extensively Hydrolysed Formula (EHF)),core,,True,Percentage of CMPA products (EHF + AAF) prescribed as AAF,aafpercent
+ccg_data_aafpercent,Prescribing of Amino Acid Formula (AAF) and Extensively Hydrolysed Formula (eHF),core,False,True,Percentage of CMPA products (eHF + AAF) prescribed as AAF,aafpercent
 ccg_data_air_mart_inhalers,AIR/MART inhalers,core,False,True,Percentage of corticosteroid containing inhaler doses not licensed for AIR/MART therapy,air_mart_inhalers
 ccg_data_all_antibiotics,Antibiotic stewardship: volume of antibiotic prescribing,core,False,False,Oral antibiotic items per 1000 patients,all_antibiotics
 ccg_data_amox_500_15_caps,Antibiotic stewardship: courses for amoxicillin 500mg greater than 15 capsules,core,False,True,Percentage of amoxicillin 500mg capsule items with quantity >15,amox_500_15_caps
@@ -16,7 +16,7 @@ ccg_data_dapagliflozin,Proportion of sodium-glucose co-transporter 2 (SGLT-2) in
 ccg_data_diltiazem,Diltiazem preparations (>60mg) prescribed generically,core,False,True,Percentage of MR diltiazem items (>60mg) prescribed generically,diltiazem
 ccg_data_doacs_nhse,Proportion of Direct Acting Oral Anticoagulants (DOACs) not prescribed as generic rivaroxaban or generic apixaban tablets,core,False,True,Percentage DOACs not prescribed as generic rivaroxaban or generic apixaban tablets,doacs_nhse
 ccg_data_doxy_100_6_qty,Antibiotic stewardship: courses for doxycycline 100mg greater than 6 capsules/dispersible tablets,core,,True,Percentage of doxycycline 100mg items with quantity >6,doxy_100_6_qty
-ccg_data_environmental_inhalers,Environmental impact of inhalers - Prescribing of Metered Dose Inhaler (MDI) (excluding salbutamol),core,False,True,Percentage of non-salbutamol inhalers prescribed as MDI,environmental_inhalers
+ccg_data_environmental_inhalers,Prescribing of inhalers (excluding salbutamol) with higher Global Warming Potential (GWP) propellant,core,False,True,Percentage of non-salbutamol inhalers with higher Global Warming Potential (GWP) propellant prescribed,environmental_inhalers
 ccg_data_excess_pens,Possible excess quantities of semaglutide and tirzepatide,core,False,True,Percentage of semaglutide and tirzepatide items with quantity >3,excess_pens
 ccg_data_fluoroquinolones_list,Antibiotic stewardship: fluoroquinolone items per 1000 patients,core,False,False,Prescriptions for fluoroquinolones per 1000 patients,fluoroquinolones_list
 ccg_data_fungal,Topical treatment of fungal nail infections,core,False,False,Items per 1000 patients,fungal
@@ -61,7 +61,6 @@ ccg_data_opioidper1000,High dose opioids per 1000 patients,core,False,False,Item
 ccg_data_opioidspercent,High dose opioid items as percentage regular opioids,core,False,True,Percentage of regular opioid items prescribed as high strength,opioidspercent
 ccg_data_ppidose,Higher dose Proton Pump Inhibitors (PPIs),core,False,True,Higher dose PPI items vs all PPI items (excluding liquids),ppidose
 ccg_data_pregabalinmg,Prescribing of pregabalin (total mg),core,False,False,Pregabalin (mg) per 1000 patients,pregabalinmg
-ccg_data_probiotics,Probiotics that have been removed from the drug tariff,core,False,False,Cost (£) per 1000 patients,probiotics
 ccg_data_saba,Short acting beta agonist inhalers,core,False,True,Percentage of inhalers (ICS and SABA) prescribed as SABA,saba
 ccg_data_seven_day_prescribing,Seven Day Prescribing for Long Term Conditions,core,False,True,Percentage of items for common drugs as seven tabs/caps,seven_day_prescribing
 ccg_data_silver,Silver dressings,core,False,True,Percentage of dressing items issued as silver dressings,silver
