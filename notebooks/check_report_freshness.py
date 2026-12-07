@@ -6,6 +6,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from google.api_core.exceptions import NotFound
 from google.cloud import bigquery
 
 
@@ -28,62 +29,52 @@ def check_report_freshness() -> bool:
 
     print(f"Report month: {report_month}")
 
-    # Read the latest available prescribing month from BigQuery table names.
+    # Check whether newer monthly prescribing tables exist in BigQuery.
     #
-    # We query INFORMATION_SCHEMA rather than normalised_prescribing because
-    # the latter is a view over a large prescribing dataset with several joins.
-    # Reading table metadata is substantially faster and cheaper than scanning
-    # prescribing records just to identify the latest available month.
+    # We check individual table names rather than querying normalised_prescribing,
+    # which is a view over a large prescribing dataset with several joins.
+    # Checking table metadata avoids scanning prescribing records and is cheaper.
     #
-    # Monthly source tables follow the naming convention prescribing_YYYY_MM.
+    # Monthly tables follow the naming convention prescribing_YYYY_MM.
 
     client = bigquery.Client()
 
-    query = """
-        SELECT
-          REPLACE(SUBSTR(table_name, 13), '_', '-') AS latest_month
-        FROM `ebmdatalab.hscic.INFORMATION_SCHEMA.TABLES`
-        WHERE REGEXP_CONTAINS(
-            table_name,
-            r'^prescribing_[0-9]{4}_(0[1-9]|1[0-2])$'
-        )
-          AND table_type = 'BASE TABLE'
-        ORDER BY table_name DESC
-        LIMIT 1
-    """
-
-    result = list(client.query(query).result())
-
-    if not result:
-        raise ValueError(
-            "No monthly prescribing tables found in BigQuery. "
-            "Check whether the table naming convention has changed."
-        )
-
-    latest_data_month = result[0].latest_month
-
-    print(f"Latest available data month: {latest_data_month}")
-
-    # Check whether the latest prescribing table is more than six months old.
-    # If so, the BigQuery table naming convention or data pipeline may have changed.
-    latest_year, latest_month = map(int, latest_data_month.split("-"))
+    year, month = map(int, report_month.split("-"))
     today = datetime.now(timezone.utc)
 
+    # Check whether the report is more than six months behind the current month.
     months_behind = (
-        (today.year - latest_year) * 12
-        + today.month - latest_month
+        (today.year - year) * 12
+        + today.month - month
     )
 
     if months_behind > 6:
         raise RuntimeError(
-            f"Latest prescribing table is {months_behind} months old "
-            f"({latest_data_month}). Check whether newer prescribing tables "
-            "exist under a different name or whether the BigQuery data "
-            "pipeline has changed."
+            f"Report month ({report_month}) is {months_behind} months behind "
+            "the current month. Check whether newer prescribing tables exist "
+            "under a different name or whether the BigQuery data pipeline "
+            "has changed."
         )
 
-    # Compare the two months.
-    return report_month == latest_data_month
+    # Check each subsequent month for a newer prescribing table.
+    while (year, month) < (today.year, today.month):
+        month += 1
+        if month > 12:
+            month = 1
+            year += 1
+
+        table_id = f"ebmdatalab.hscic.prescribing_{year}_{month:02d}"
+
+        try:
+            client.get_table(table_id)
+            print(f"New prescribing table found: {table_id}")
+            return False
+
+        except NotFound:
+            print(f"Table not yet available: {table_id}")
+
+    print("No newer prescribing tables found.")
+    return True
 
 
 def main():
