@@ -42,19 +42,10 @@ def check_report_freshness() -> bool:
     year, month = map(int, report_month.split("-"))
     today = datetime.now(timezone.utc)
 
-    # Check whether the report is more than six months behind the current month.
     months_behind = (
         (today.year - year) * 12
         + today.month - month
     )
-
-    if months_behind > 6:
-        raise RuntimeError(
-            f"Report month ({report_month}) is {months_behind} months behind "
-            "the current month. Check whether newer prescribing tables exist "
-            "under a different name or whether the BigQuery data pipeline "
-            "has changed."
-        )
 
     # Check each subsequent month for a newer prescribing table.
     while (year, month) < (today.year, today.month):
@@ -72,6 +63,16 @@ def check_report_freshness() -> bool:
 
         except NotFound:
             print(f"Table not yet available: {table_id}")
+
+    # If no newer tables exist, check whether the report is unusually old.
+    # This may indicate a change in the BigQuery data pipeline or table names.
+    if months_behind > 6:
+        raise RuntimeError(
+            f"Report month ({report_month}) is {months_behind} months behind "
+            "the current month, and no newer prescribing tables were found. "
+            "Check whether the BigQuery table naming convention or data "
+            "pipeline has changed."
+        )
 
     print("No newer prescribing tables found.")
     return True
